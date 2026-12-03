@@ -10,3 +10,4 @@ change to the decision itself is a new record that supersedes it.
 
 | # | Title | Status | Decision in one line |
 |---|---|---|---|
+| [0001](0001-scope.md) | Scope: layered settings | Approved | One reason to change: how a program's settings are declared and resolved |

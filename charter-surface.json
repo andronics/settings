@@ -1,0 +1,186 @@
+{
+  "ConfigError": {
+    "attributes": [
+      "category = 'invalid'"
+    ],
+    "def": "class ConfigError(Exception)",
+    "kind": "class",
+    "methods": {}
+  },
+  "ConfigWarning": {
+    "attributes": [
+      "kind: Literal['unknown', 'alias', 'ignored']",
+      "name: str",
+      "message: str"
+    ],
+    "def": "@dataclass(frozen=True) class ConfigWarning",
+    "kind": "class",
+    "methods": {
+      "__str__": [
+        "def __str__(self) -> str"
+      ]
+    }
+  },
+  "Layer": {
+    "attributes": [
+      "data: Mapping[str, Any]",
+      "source: str",
+      "where: str",
+      "origins: Mapping[str, str] = field(default_factory=dict)",
+      "expand: bool = False",
+      "secret_files: bool = False",
+      "base_dir: Path | None = None"
+    ],
+    "def": "@dataclass(frozen=True) class Layer",
+    "kind": "class",
+    "methods": {}
+  },
+  "Resolved": {
+    "attributes": [
+      "values: Mapping[builtins.str, Value]",
+      "sources: Mapping[builtins.str, builtins.str]",
+      "warnings: tuple[ConfigWarning, ...] = ()"
+    ],
+    "def": "@dataclass(frozen=True) class Resolved",
+    "kind": "class",
+    "methods": {
+      "bool": [
+        "def bool(self, key: builtins.str) -> builtins.bool"
+      ],
+      "int": [
+        "def int(self, key: builtins.str) -> builtins.int"
+      ],
+      "list": [
+        "def list(self, key: builtins.str) -> tuple[builtins.str, ...]"
+      ],
+      "secret": [
+        "def secret(self, key: builtins.str) -> Secret"
+      ],
+      "section": [
+        "def section(self, key: builtins.str) -> Section"
+      ],
+      "sections": [
+        "def sections(self, key: builtins.str) -> tuple[Section, ...]"
+      ],
+      "str": [
+        "def str(self, key: builtins.str) -> builtins.str"
+      ]
+    }
+  },
+  "Section": {
+    "attributes": [
+      "__slots__ = ('_hash', '_items', '_strict')"
+    ],
+    "def": "class Section(Mapping[str, Node])",
+    "kind": "class",
+    "methods": {
+      "__delattr__": [
+        "def __delattr__(self, name: str) -> None"
+      ],
+      "__eq__": [
+        "def __eq__(self, other: object) -> bool"
+      ],
+      "__getitem__": [
+        "def __getitem__(self, key: str) -> Node"
+      ],
+      "__hash__": [
+        "def __hash__(self) -> int"
+      ],
+      "__init__": [
+        "def __init__(self, mapping: Mapping[str, Any] | None=None) -> None"
+      ],
+      "__iter__": [
+        "def __iter__(self) -> Iterator[str]"
+      ],
+      "__len__": [
+        "def __len__(self) -> int"
+      ],
+      "__reduce__": [
+        "def __reduce__(self) -> tuple[type[Section], tuple[dict[str, Node]]]"
+      ],
+      "__repr__": [
+        "def __repr__(self) -> str"
+      ],
+      "__setattr__": [
+        "def __setattr__(self, name: str, value: object) -> None"
+      ]
+    }
+  },
+  "Setting": {
+    "attributes": [
+      "key: str",
+      "default: str | int | bool",
+      "help: str",
+      "secret: bool = False",
+      "is_list: bool = False",
+      "check: Callable[[Value], Value | None] | None = None",
+      "prefix: str = ''",
+      "aliases: tuple[str, ...] = ()",
+      "is_section: bool = False",
+      "fields: tuple[Setting, ...] = ()",
+      "required: bool = False"
+    ],
+    "def": "@dataclass(frozen=True) class Setting",
+    "kind": "class",
+    "methods": {
+      "env": [
+        "@property def env(self) -> str"
+      ]
+    }
+  },
+  "Settings": {
+    "attributes": [],
+    "def": "class Settings(Sequence[Setting])",
+    "kind": "class",
+    "methods": {
+      "__getitem__": [
+        "@overload def __getitem__(self, index: int) -> Setting",
+        "@overload def __getitem__(self, index: slice) -> Sequence[Setting]",
+        "def __getitem__(self, index: int | slice) -> Setting | Sequence[Setting]"
+      ],
+      "__init__": [
+        "def __init__(self, prefix: str, settings: Iterable[Setting], *, default_path: Path, extra_env: Iterable[str]=(), expand: bool=False, expand_unset: Literal['error', 'empty']='error') -> None"
+      ],
+      "__iter__": [
+        "def __iter__(self) -> Iterator[Setting]"
+      ],
+      "__len__": [
+        "def __len__(self) -> int"
+      ],
+      "__repr__": [
+        "def __repr__(self) -> str"
+      ],
+      "read_file": [
+        "def read_file(self, path: Path | None=None, environ: Mapping[str, str] | None=None) -> Layer"
+      ],
+      "resolve": [
+        "def resolve(self, path: Path | None=None, environ: Mapping[str, str] | None=None, *, layers: Sequence[Layer] | None=None) -> Resolved"
+      ]
+    }
+  },
+  "Value": {
+    "kind": "Union"
+  },
+  "__description__": {
+    "kind": "str"
+  },
+  "__version__": {
+    "kind": "str"
+  },
+  "non_negative": {
+    "def": "def non_negative(value: Value) -> None",
+    "kind": "function"
+  },
+  "one_of": {
+    "def": "def one_of(*choices: str) -> Callable[[Value], str | None]",
+    "kind": "function"
+  },
+  "port": {
+    "def": "def port(value: Value) -> None",
+    "kind": "function"
+  },
+  "positive": {
+    "def": "def positive(value: Value) -> None",
+    "kind": "function"
+  }
+}

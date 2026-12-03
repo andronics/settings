@@ -1,3 +1,13 @@
 # Frequently Asked Questions
 
-<!-- guidance: one ## heading per question, phrased as users ask it, with a short answer that links to the page with the details. Collect them from issues, chats and reviews. Start with the two or three you already know people will ask. -->
+## Why is a file value missing its trailing newline?
+
+`_FILE` and `secret_file` values lose all trailing whitespace.
+
+## Why can't a section come from a plain variable?
+
+A variable holds one string. Use `_FILE`; see [API Reference](API-Reference).
+
+## How do I add a rule across two settings?
+
+Check it in your application after `resolve()`: a `check` sees one value.

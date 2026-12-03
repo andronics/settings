@@ -19,7 +19,7 @@ On a self-hosted runner (the `CI_RUNNER` variable) CI installs no system package
 | `tests/unit/` | Fast and offline: no network, no real external systems. Most tests. |
 | `tests/integration/` | Real dependencies, marked `@pytest.mark.integration`; skipped unless `RUN_INTEGRATION=1` |
 
-<!-- guidance: add fixtures, test data directories and fakes as they appear. -->
+`tests/unit/test_settings.py` holds the behaviour tests; they need no fixtures beyond pytest's.
 
 ## Writing tests
 
@@ -28,4 +28,7 @@ On a self-hosted runner (the `CI_RUNNER` variable) CI installs no system package
 - Use placeholders for anything that looks real: `example.org`, `192.0.2.0/24`, fake tokens.
 - Don't lower the coverage floor or skip a test to make CI pass.
 
-<!-- guidance: project-specific patterns: how to fake the upstream API, time, the filesystem. -->
+- Pass `environ` (and `path` or `layers`) to `resolve()`; don't patch `os.environ`.
+- Write config and secret files under `tmp_path`.
+- `scripts/checks.sh` also runs the charter suite (`uv run python -m charter`). After an intended change
+  to the public API, rewrite the snapshot with `uv run python -m charter.suite.surface`.

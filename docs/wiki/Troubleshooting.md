@@ -16,7 +16,8 @@ permissions. A missing config file alone is not an error.
 
 ### "cannot parse ..." or "the top level must be a mapping"
 
-The YAML is invalid at the line and column given, or isn't a mapping at the top.
+The YAML is invalid at the line and column given, or isn't a mapping at the top. With no line and
+column, a value can't be built: look for an impossible date, an explicit tag or a very long number.
 
 ### "expected int" (or bool, str, list)
 

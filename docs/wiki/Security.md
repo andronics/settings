@@ -2,8 +2,9 @@
 
 ## Threat model
 
-settings is designed to keep secret values out of its errors, warnings and reprs; it isn't released yet,
-so don't rely on that before 1.0.0. It trusts the
+settings is designed to keep secret values out of its errors, warnings and reprs. Don't put values in
+the message of a `check` of your own: masking covers whole values and can miss a part or a reformatted
+one. It trusts the
 environment, the config file and the files they name: whoever can write them controls what the process
 reads. It opens no ports.
 

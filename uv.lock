@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -490,7 +490,7 @@ source = { git = "https://github.com/andronics/secret?rev=v1.0.0#9a2f4b650dd81da
 
 [[package]]
 name = "settings"
-version = "0.0.0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "pyyaml" },

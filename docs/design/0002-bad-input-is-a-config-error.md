@@ -1,6 +1,6 @@
 # 0002: Bad input is a ConfigError
 
-Status: Proposed
+Status: Approved
 Date: 2026-12-04
 Authors: Stephen Cox
 

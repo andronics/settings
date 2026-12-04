@@ -4072,3 +4072,75 @@ def test_a_section_check_error_masks_the_items_of_an_expanded_list(value: str) -
     assert "bad hosts" in str(info.value)
     assert "hunter2" not in str(info.value)
     assert "swordfish" not in str(info.value)
+
+
+# --- bad input is a ConfigError, never Python's own exception (design 0002) ----------------------
+
+NUL = "a\0b"
+
+
+@pytest.mark.parametrize("name", ["APP_CONFIG", "APP_A_FILE", "APP_S_FILE"])
+def test_a_nul_byte_in_a_variables_path_is_a_config_error(name: str) -> None:
+    settings = make(Setting("a", "", ""), Setting("s", "", "", is_section=True))
+    with pytest.raises(ConfigError, match="not a usable path"):
+        settings.resolve(environ={name: NUL}, path=None)
+
+
+def test_a_nul_byte_in_a_secret_file_path_is_a_config_error(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text('s:\n  k: {secret_file: "/tmp/\\0x"}\n')
+    with pytest.raises(ConfigError, match="not a usable path"):
+        make(Setting("s", "", "", is_section=True)).resolve(config, {})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a: 2026-02-30",
+        "a: !!bool hunter2",
+        "a: !!int hunter2",
+        "a: !!timestamp hunter2",
+        "a: " + "1" * 5000,
+        "a: " + "[" * 5000 + "]" * 5000,
+    ],
+)
+def test_yaml_that_cant_be_loaded_is_a_config_error_without_its_text(
+    tmp_path: Path, text: str
+) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(text)
+    with pytest.raises(ConfigError, match="cannot parse") as info:
+        make(Setting("a", "", "")).resolve(config, {})
+    assert "hunter2" not in str(info.value)
+
+
+@pytest.mark.parametrize("depth", [100, 200, 300, 400, 500, 700, 1000, 2000])
+@pytest.mark.parametrize("expand", [True, False])
+def test_a_deeply_nested_section_resolves_or_is_a_config_error(depth: int, expand: bool) -> None:
+    node: Any = "x"
+    for _ in range(depth):
+        node = {"k": node}
+    layer = Layer({"s": node}, "file", "here", expand=expand)
+    settings = Settings("APP_", (Setting("s", "", "", is_section=True),), default_path=DEFAULT)
+    try:
+        settings.resolve(environ={}, layers=[layer])
+    except ConfigError as e:
+        assert "nested too deeply" in str(e)
+
+
+def test_an_int_too_long_for_python_is_a_config_error() -> None:
+    with pytest.raises(ConfigError, match="expected int"):
+        make(Setting("a", 1, "")).resolve(environ={"APP_A": "1" * 5000}, layers=[])
+
+
+def test_an_empty_config_variable_means_the_default_path(tmp_path: Path) -> None:
+    default = tmp_path / "config.yaml"
+    default.write_text("a: from-file\n")
+    settings = Settings("APP_", (Setting("a", "", ""),), default_path=default)
+    assert settings.resolve(environ={"APP_CONFIG": ""}).values["a"] == "from-file"
+
+
+@pytest.mark.parametrize("default", [1.5, None, ["a"]])
+def test_a_default_that_isnt_str_int_or_bool_is_a_value_error(default: Any) -> None:
+    with pytest.raises(ValueError, match="a default is a str, int or bool"):
+        make(Setting("a", default, ""))

@@ -5,8 +5,6 @@ the team (and its AI assistants) should know at a glance.
 
 ## Open
 
-- [ ] Record 0002: close the NUL byte and deep YAML gaps, before 1.0.0 (design 0001)
-
 ## Decided against (don't re-propose without reading this first)
 
 - Keeping settings in the original library: consumers take releases for modules they may not use (design 0001).

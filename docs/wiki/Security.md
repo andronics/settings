@@ -27,8 +27,7 @@ variables, the config file or `secret_file` leaves; rotate them where they are i
 
 - Prefer `_FILE` variables to plain variables for secrets, and restrict the files' permissions.
 - YAML is read with `yaml.safe_load` only.
-- Known gaps: a NUL byte in a file path raises `ValueError`, and very deeply nested YAML raises
-  `RecursionError`, instead of `ConfigError`.
+- A section may be at most 100 mappings and lists deep.
 
 ## Reporting a vulnerability
 

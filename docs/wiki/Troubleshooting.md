@@ -60,7 +60,10 @@ against, remote layers can't name files, and a non-secret field can't hold one.
 
 Set the variable, give a default, or write `$${` for a literal `${`.
 
-### A `ValueError` or `RecursionError` instead of `ConfigError`
+### "not a usable path"
 
-Known gaps: a NUL byte in a file path, very deeply nested YAML, a value YAML can't construct (such as
-the date `2026-02-30`), or a number too long for Python.
+A path from a variable or a `secret_file` leaf holds a NUL byte.
+
+### "nested too deeply"
+
+The YAML is too deep to load, or a section is more than 100 levels deep.

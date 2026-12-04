@@ -287,6 +287,8 @@ def _env_name(prefix: str, key: str) -> str:
 def _check_kind(label: str, setting: Setting) -> None:
     """The flags and default agree: a section's or list's default is empty, a secret is a str
     setting, and a section is never secret. Raises `ValueError` starting with `label`."""
+    if not isinstance(setting.default, str | int):  # bool is an int
+        raise ValueError(f"{label}: a default is a str, int or bool")
     if setting.is_section and setting.default != "":
         raise ValueError(f'{label}: a section setting\'s default must be ""')
     if setting.is_section and setting.secret:
@@ -666,7 +668,8 @@ class Settings(Sequence[Setting]):
         """
         env = os.environ if environ is None else environ
         if path is None:
-            path = Path(env.get(self.config_env, str(self.default_path)))
+            # Empty counts as unset: Path("") would be the working directory.
+            path = Path(env.get(self.config_env) or self.default_path)
         # `absolute()`, not `resolve()`: the base is the directory the operator named, never a
         # symlink's target, such as a ConfigMap mount's `..data` directory.
         path = Path(path).absolute()
@@ -832,6 +835,8 @@ def _read_yaml(path: Path) -> Mapping[str, Any]:
         raise ConfigError(f"cannot read {path}: {e.strerror}") from None
     except UnicodeDecodeError:
         raise ConfigError(f"cannot read {path}: not UTF-8") from None
+    except ValueError:
+        raise ConfigError("cannot read the config file: not a usable path") from None
     loaded = _parse_yaml(text, str(path))
     if loaded is None:
         return {}
@@ -850,6 +855,12 @@ def _parse_yaml(text: str, label: str) -> Any:
         mark = getattr(e, "problem_mark", None)
         where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
         raise ConfigError(f"cannot parse {label}{where}: invalid YAML") from None
+    except RecursionError:
+        raise ConfigError(f"cannot parse {label}: nested too deeply") from None
+    except Exception:
+        # PyYAML's constructors raise ValueError, KeyError and others for values they can't
+        # build, with the value in the text.
+        raise ConfigError(f"cannot parse {label}: invalid YAML") from None
 
 
 def _yaml_text(key: object) -> str:
@@ -975,6 +986,8 @@ def _read_file_variable(file_var: str, environ: Mapping[str, str]) -> str:
         raise ConfigError(f"cannot read {file_var} ({path}): {e.strerror}") from None
     except UnicodeDecodeError:
         raise ConfigError(f"cannot read {file_var} ({path}): not UTF-8") from None
+    except ValueError:
+        raise ConfigError(f"cannot read {file_var}: not a usable path") from None
 
 
 def _read_section_file(
@@ -991,6 +1004,8 @@ def _read_section_file(
         raise ConfigError(f"cannot read {label}: {e.strerror}") from None
     except UnicodeDecodeError:
         raise ConfigError(f"cannot read {label}: not UTF-8") from None
+    except ValueError:
+        raise ConfigError(f"cannot read {file_var}: not a usable path") from None
     loaded = _parse_yaml(text, label)
     if loaded is None:
         loaded = [] if setting.is_list else {}
@@ -1361,11 +1376,20 @@ def _is_secret_leaf(node: Mapping[Any, Any]) -> bool:
     return len(node) == 1 and "secret_file" in node
 
 
+# How many mappings and lists deep a section may go: far past any real configuration, and well
+# within Python's recursion limit for every walk over a section.
+_MAX_DEPTH = 100
+
+
 def _enter(node: object, path: str, origin: str, active: dict[int, str]) -> None:
     """Mark a mapping or list at `path` as one a walk is inside. `active` maps the id of each to
     its path, so one met again inside itself (a YAML alias inside its own anchor: `a: &x [*x]`)
     is found by identity, not by recursing until Python's limit. A value shared but
     not inside itself (one anchor, two aliases) is met only after the walk leaves it."""
+    if len(active) >= _MAX_DEPTH:
+        # The path would be hundreds of characters: name where it starts.
+        top = path.split(".", 1)[0].split("[", 1)[0]
+        raise ConfigError(f"{top}: nested too deeply (from {origin})")
     if (earlier := active.get(id(node))) is not None:
         raise ConfigError(
             f"{path}: refers back to {earlier}, which holds it, so it never ends: a YAML alias "
@@ -1445,6 +1469,10 @@ def _secret_leaf(node: Mapping[Any, Any], path: str, found: _Found) -> Secret:
     except UnicodeDecodeError:
         raise ConfigError(
             f"{path}: cannot read secret_file {named}: not UTF-8 (from {found.origin})"
+        ) from None
+    except ValueError:
+        raise ConfigError(
+            f"{path}: cannot read secret_file: not a usable path (from {found.origin})"
         ) from None
     return Secret(text.rstrip())
 
@@ -1721,7 +1749,10 @@ def _as_int(raw: Any) -> int | None:
     if isinstance(raw, int):
         return raw
     if isinstance(raw, str) and _INT.fullmatch(raw.strip()):
-        return int(raw)
+        try:
+            return int(raw)
+        except ValueError:  # over Python's limit on digits
+            return None
     return None
 
 

@@ -25,7 +25,7 @@ Pass everything after `help` by name. `prefix` is set by `Settings`, never by yo
 `Settings(prefix, settings, *, default_path, extra_env=(), expand=False, expand_unset="error")` binds
 the declarations to a variable prefix and a default config path. `extra_env` names prefixed variables
 your application reads itself, so they raise no warning. `expand` turns on `${VAR}` and
-`${VAR:-default}` in the config file; `$${` is a literal `${`. A default can't hold another `${...}`.
+`${VAR:-default}` in the config file; `$${` is a literal `${`. A default is literal text up to the first `}`: variables in it aren't expanded. An empty `<PREFIX>CONFIG` counts as unset.
 A bad declaration raises `ValueError`.
 
 Quote str, secret and list values in YAML: unquoted, YAML reads `0123456`, `1:30` or `NO` as a number

@@ -84,4 +84,5 @@ gaps, trailing whitespace and code layout were decided on 2026-12-03.
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | Record 0002's fixes ship in the same PR as the port, not in one of their own. |
 | 2026-12-04 | The port also fixes three cases, found in review, where an error message could hold a secret value or text expanded from a variable. Error text differs from before the split there, and for YAML syntax errors, which now give only the position. |

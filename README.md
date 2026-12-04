@@ -5,16 +5,17 @@
 
 Layered settings: each declared once, resolved from a file variable, the environment, a YAML file or its default
 
-<!-- guidance: two or three sentences: what problem this solves and for whom. Then delete this comment. -->
+For applications configured by a YAML file, environment variables and mounted secret files: declare each
+setting once and get typed values, where each came from, and secrets that stay masked.
 
 ## Quick Start
 
 ```sh
-uv add git+https://github.com/andronics/settings
+uv add "settings @ git+https://github.com/andronics/settings"
 ```
 
 ```python
-import settings
+from settings import Setting, Settings
 ```
 
 The full walk-through is in the wiki's [Quick Start](https://github.com/andronics/settings/wiki/Quick-Start).

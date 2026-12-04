@@ -35,4 +35,6 @@
 
 ### 🔑 Key Features
 
-<!-- guidance: three to five one-line features, each starting with an emoji. -->
+- 🧩 Each setting declared once
+- 🔒 Secret values masked
+- 📄 YAML, environment and secret files

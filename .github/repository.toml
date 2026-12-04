@@ -2,5 +2,5 @@
 #   python3 scripts/repo-metadata.py
 # CI warns on each push to main while GitHub differs from this file.
 description = "Layered settings: each declared once, resolved from a file variable, the environment, a YAML file or its default"
-homepage = ""
-topics = []
+homepage = "https://github.com/andronics/settings/wiki"
+topics = ["python", "configuration", "settings", "yaml", "environment-variables", "secrets"]

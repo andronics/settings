@@ -26,10 +26,10 @@ Never edit `CHANGELOG.md` or the version, and never push tags: release-please do
 
 - ruff (lint + format, line length 100) and mypy `--strict` decide formatting and typing. Don't argue with them in review.
 - Comments explain *why*. Logging goes through `logging`; only the CLI prints.
-- Settings go through `config.SETTINGS`. Secrets come from `_FILE`, and are never logged.
+- Errors and warnings must never hold a secret value. The library never logs or prints.
 - Prefer the standard library and existing dependencies. Justify every new one in the PR.
 
-<!-- guidance: project-specific rules (concurrency model, error types, naming), the kind of thing a reviewer keeps repeating. -->
+- Configuration errors are `ConfigError`; declaration mistakes are `ValueError`.
 
 ## Working with AI assistants
 

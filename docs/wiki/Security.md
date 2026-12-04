@@ -2,21 +2,33 @@
 
 ## Threat model
 
-<!-- guidance: what this protects, from whom, and what is out of scope. What's exposed (ports, endpoints), who should be able to reach it, what it trusts (headers, upstreams, input files), and what an attacker gains if it is compromised. -->
+settings is designed to keep secret values out of its errors, warnings and reprs. Don't put values in
+the message of a `check` of your own: masking covers whole values and can miss a part or a reformatted
+one. It trusts the
+environment, the config file and the files they name: whoever can write them controls what the process
+reads. It opens no ports.
+
+A `Layer` built from a remote sender is not trusted: keep `expand` and `secret_files` off (the
+default), so it can't read your environment or files. Out of scope: protecting a secret in memory, and
+a `check` of your own that echoes a value.
 
 ## Secrets
 
-- The library never reads, logs or stores credentials on its own: callers pass them in.
+- The library reads secrets only from the sources a setting declares, and never logs or stores them.
 - CI scans every commit with gitleaks, and secrets in history fail the build.
 
-<!-- guidance: list each secret, what it grants, and how to rotate it. -->
+settings holds no secrets of its own. Your application's secrets come from `_FILE` variables,
+variables, the config file or `secret_file` leaves; rotate them where they are issued, then call
+`resolve()` again or restart.
 
 ## Hardening
 
 - **Supply chain:** dependencies are pinned in the lock file and updated weekly by Dependabot. GitHub Actions are pinned to commit SHAs.
 - **Dependency auto-merge:** Dependabot patch updates get auto-merge queued by `dependabot-automerge.yml`: they still need a code owner's approval, then merge once CI passes.
 
-<!-- guidance: input validation, authentication and authorisation, rate limiting: what this project does and where. -->
+- Prefer `_FILE` variables to plain variables for secrets, and restrict the files' permissions.
+- YAML is read with `yaml.safe_load` only.
+- A section may be at most 100 mappings and lists deep.
 
 ## Reporting a vulnerability
 

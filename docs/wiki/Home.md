@@ -2,7 +2,8 @@
 
 Layered settings: each declared once, resolved from a file variable, the environment, a YAML file or its default
 
-<!-- guidance: a paragraph on what this does and who it's for, then the smallest example that shows it working (a command and its output, or a request and its response). -->
+For applications that want each setting declared once and resolved from a file variable, the
+environment, a YAML file or its default. Start with [Quick Start](Quick-Start).
 
 ## Table of Contents
 

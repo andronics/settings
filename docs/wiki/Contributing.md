@@ -26,7 +26,7 @@ Never edit `CHANGELOG.md` or the version, and never push tags: release-please do
 
 - ruff (lint + format, line length 100) and mypy `--strict` decide formatting and typing. Don't argue with them in review.
 - Comments explain *why*. Logging goes through `logging`; only the CLI prints.
-- Errors and warnings never hold a secret value. The library never logs or prints.
+- Errors and warnings must never hold a secret value. The library never logs or prints.
 - Prefer the standard library and existing dependencies. Justify every new one in the PR.
 
 - Configuration errors are `ConfigError`; declaration mistakes are `ValueError`.

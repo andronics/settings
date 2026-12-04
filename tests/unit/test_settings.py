@@ -54,8 +54,8 @@ def resolve_yaml(
 
 class TestDeclaration:
     def test_env_is_prefix_and_key(self) -> None:
-        settings = make(Setting("listen.port", 8080, "Port."), prefix="SLUICE_")
-        assert [s.env for s in settings] == ["SLUICE_LISTEN_PORT"]
+        settings = make(Setting("listen.port", 8080, "Port."), prefix="APP_")
+        assert [s.env for s in settings] == ["APP_LISTEN_PORT"]
 
     def test_unbound_setting_has_no_prefix(self) -> None:
         assert Setting("listen.port", 8080, "Port.").env == "LISTEN_PORT"
@@ -88,10 +88,10 @@ class TestDeclaration:
         )
 
     def test_config_env_and_default_path(self) -> None:
-        settings = Settings("MITM_PROXY_", (), default_path=Path("/etc/mitm-proxy/config.yaml"))
-        assert settings.config_env == "MITM_PROXY_CONFIG"
-        assert settings.default_path == Path("/etc/mitm-proxy/config.yaml")
-        assert settings.prefix == "MITM_PROXY_"
+        settings = Settings("SERVER_", (), default_path=Path("/etc/server/config.yaml"))
+        assert settings.config_env == "SERVER_CONFIG"
+        assert settings.default_path == Path("/etc/server/config.yaml")
+        assert settings.prefix == "SERVER_"
 
     def test_accepts_any_iterable(self) -> None:
         settings = Settings("APP_", (Setting(k, "", "") for k in "ab"), default_path=DEFAULT)
@@ -509,16 +509,16 @@ class TestUnknownKeys:
         )
 
     def test_nested_typo_is_reported_with_a_suggestion(self, tmp_path: Path) -> None:
-        settings = Settings("SLUICE_", (PORT,), default_path=DEFAULT)
+        settings = Settings("APP_", (PORT,), default_path=DEFAULT)
         r = settings.resolve(
-            environ={}, layers=[layer({"listen": {"prot": 1}}, where="/etc/sluice/config.yaml")]
+            environ={}, layers=[layer({"listen": {"prot": 1}}, where="/etc/app/config.yaml")]
         )
         assert r.values["listen.port"] == 8080  # still ignored for resolution
         assert len(r.warnings) == 1
         (w,) = r.warnings
         assert (w.kind, w.name) == ("unknown", "listen.prot")
         assert str(w) == (
-            "unknown key 'listen.prot' in /etc/sluice/config.yaml: did you mean 'listen.port'?"
+            "unknown key 'listen.prot' in /etc/app/config.yaml: did you mean 'listen.port'?"
         )
 
     def test_reported_once_at_the_first_unknown_level(self) -> None:
@@ -626,15 +626,15 @@ class TestUnknownKeys:
 
 class TestUnknownVariables:
     def test_unknown_prefixed_variable_with_a_suggestion(self) -> None:
-        settings = Settings("SLUICE_", (PORT,), default_path=DEFAULT)
-        r = settings.resolve(environ={"SLUICE_LISTEN_PROT": "1", "OTHER_X": "1"}, layers=[])
+        settings = Settings("APP_", (PORT,), default_path=DEFAULT)
+        r = settings.resolve(environ={"APP_LISTEN_PROT": "1", "OTHER_X": "1"}, layers=[])
         assert r.values["listen.port"] == 8080
         assert r.warnings == (
             ConfigWarning(
                 "unknown",
-                "SLUICE_LISTEN_PROT",
-                "unknown variable 'SLUICE_LISTEN_PROT' in the environment: "
-                "did you mean 'SLUICE_LISTEN_PORT'?",
+                "APP_LISTEN_PROT",
+                "unknown variable 'APP_LISTEN_PROT' in the environment: "
+                "did you mean 'APP_LISTEN_PORT'?",
             ),
         )
 
@@ -1200,7 +1200,7 @@ def test_a_consumer_config(tmp_path: Path) -> None:
     """The shape of a consumer's config.py, end to end."""
     levels = ("DEBUG", "INFO", "WARNING", "ERROR")
     settings = Settings(
-        "MITM_PROXY_",
+        "SERVER_",
         (
             Setting("log_level", "INFO", "Log level.", check=one_of(*levels)),
             Setting("proxy.port", 3128, "Port.", check=port),
@@ -1220,15 +1220,15 @@ def test_a_consumer_config(tmp_path: Path) -> None:
     r = settings.resolve(
         None,
         {
-            "MITM_PROXY_CONFIG": str(config),
-            "MITM_PROXY_PROXY_PORT": "8888",
-            "MITM_PROXY_PROXY_AUTH_FILE": str(tmp_path / "auth"),
+            "SERVER_CONFIG": str(config),
+            "SERVER_PROXY_PORT": "8888",
+            "SERVER_PROXY_AUTH_FILE": str(tmp_path / "auth"),
         },
     )
     assert dict(r.sources) == {
         "log_level": "file",
-        "proxy.port": "MITM_PROXY_PROXY_PORT",
-        "proxy.auth": "MITM_PROXY_PROXY_AUTH_FILE",
+        "proxy.port": "SERVER_PROXY_PORT",
+        "proxy.auth": "SERVER_PROXY_AUTH_FILE",
         "proxy.access_log": "file",
         "intercept.hosts": "file",
         "upstream.idle_timeout_ms": "default",
@@ -3628,42 +3628,42 @@ class TestTypedItemUnknownFields:
         assert [w.name for w in r.warnings] == ["schedule[1].x"]
 
 
-Q = "QBT_RULES_"
+Q = "TASK_RUNS_"
 
 
-def qbt(*settings: Setting) -> Settings:
+def runner(*settings: Setting) -> Settings:
     return Settings(Q, settings or (SCHEDULE,), default_path=DEFAULT)
 
 
 class TestIndexedVariables:
     def test_items_from_the_environment(self) -> None:
         environ = {
-            "QBT_RULES_SCHEDULE_0_CRON": "0 * * * *",
-            "QBT_RULES_SCHEDULE_0_CONTEXT": "hourly",
-            "QBT_RULES_SCHEDULE_1_CRON": "0 0 * * *",
-            "QBT_RULES_SCHEDULE_1_CONTEXT": "nightly",
+            "TASK_RUNS_SCHEDULE_0_CRON": "0 * * * *",
+            "TASK_RUNS_SCHEDULE_0_CONTEXT": "hourly",
+            "TASK_RUNS_SCHEDULE_1_CRON": "0 0 * * *",
+            "TASK_RUNS_SCHEDULE_1_CONTEXT": "nightly",
         }
-        r = qbt().resolve(DEFAULT, environ)
+        r = runner().resolve(DEFAULT, environ)
         assert r.sections("schedule") == (
             Section({"cron": "0 * * * *", "context": "hourly"}),
             Section({"cron": "0 0 * * *", "context": "nightly"}),
         )
-        assert r.sources["schedule"] == "QBT_RULES_SCHEDULE_<N>_*"
+        assert r.sources["schedule"] == "TASK_RUNS_SCHEDULE_<N>_*"
         assert r.warnings == ()
 
     def test_they_replace_the_files_list_never_merge(self, tmp_path: Path) -> None:
         config = tmp_path / "config.yaml"
         config.write_text("schedule:\n  - {cron: a, context: b}\n  - {cron: c, context: d}\n")
-        environ = {"QBT_RULES_SCHEDULE_0_CRON": "x", "QBT_RULES_SCHEDULE_0_CONTEXT": "y"}
-        r = qbt().resolve(config, environ)
+        environ = {"TASK_RUNS_SCHEDULE_0_CRON": "x", "TASK_RUNS_SCHEDULE_0_CONTEXT": "y"}
+        r = runner().resolve(config, environ)
         assert r.sections("schedule") == (Section({"cron": "x", "context": "y"}),)
 
     def test_the_lists_file_variable_beats_them(self, tmp_path: Path) -> None:
         mounted = tmp_path / "s.yaml"
         mounted.write_text("[]\n", encoding="utf-8")
-        environ = {"QBT_RULES_SCHEDULE_FILE": str(mounted), "QBT_RULES_SCHEDULE_0_CRON": "x"}
-        r = qbt().resolve(DEFAULT, environ)
-        assert (r.sections("schedule"), r.sources["schedule"]) == ((), "QBT_RULES_SCHEDULE_FILE")
+        environ = {"TASK_RUNS_SCHEDULE_FILE": str(mounted), "TASK_RUNS_SCHEDULE_0_CRON": "x"}
+        r = runner().resolve(DEFAULT, environ)
+        assert (r.sections("schedule"), r.sources["schedule"]) == ((), "TASK_RUNS_SCHEDULE_FILE")
 
     def test_each_field_typed_from_its_variable_or_file(self, tmp_path: Path) -> None:
         token = secret_file(tmp_path)
@@ -3718,28 +3718,28 @@ class TestIndexedVariables:
 
     def test_the_lists_plain_variable_is_an_error_naming_both_forms(self) -> None:
         with pytest.raises(ConfigError) as info:
-            qbt().resolve(DEFAULT, {"QBT_RULES_SCHEDULE": "x"})
+            runner().resolve(DEFAULT, {"TASK_RUNS_SCHEDULE": "x"})
         assert str(info.value) == (
-            "schedule: QBT_RULES_SCHEDULE is set, but a list section is read from a YAML file or "
-            "indexed variables: set QBT_RULES_SCHEDULE_FILE to the file's path, or "
-            "QBT_RULES_SCHEDULE_<N>_<FIELD> for each item's fields"
+            "schedule: TASK_RUNS_SCHEDULE is set, but a list section is read from a YAML file or "
+            "indexed variables: set TASK_RUNS_SCHEDULE_FILE to the file's path, or "
+            "TASK_RUNS_SCHEDULE_<N>_<FIELD> for each item's fields"
         )
 
     def test_a_straggler_past_the_end_warns(self) -> None:
         # Not ignored silently: it is an `ignored` warning.
         environ = {
-            "QBT_RULES_SCHEDULE_0_CRON": "a",
-            "QBT_RULES_SCHEDULE_0_CONTEXT": "b",
-            "QBT_RULES_SCHEDULE_2_CRON": "c",
-            "QBT_RULES_SCHEDULE_3_CONTEXT_FILE": "/nonexistent",
+            "TASK_RUNS_SCHEDULE_0_CRON": "a",
+            "TASK_RUNS_SCHEDULE_0_CONTEXT": "b",
+            "TASK_RUNS_SCHEDULE_2_CRON": "c",
+            "TASK_RUNS_SCHEDULE_3_CONTEXT_FILE": "/nonexistent",
         }
-        r = qbt().resolve(DEFAULT, environ)
+        r = runner().resolve(DEFAULT, environ)
         assert r.sections("schedule") == (Section({"cron": "a", "context": "b"}),)
         assert [(w.kind, str(w)) for w in r.warnings] == [
             (
                 "ignored",
-                f"ignored variable 'QBT_RULES_SCHEDULE_{n}' in the environment: the list "
-                "'schedule' ends before it, as no QBT_RULES_SCHEDULE_1_* is set",
+                f"ignored variable 'TASK_RUNS_SCHEDULE_{n}' in the environment: the list "
+                "'schedule' ends before it, as no TASK_RUNS_SCHEDULE_1_* is set",
             )
             for n in ("2_CRON", "3_CONTEXT_FILE")
         ]
@@ -3749,37 +3749,37 @@ class TestIndexedVariables:
         # with a warning, and the file's list stands.
         config = tmp_path / "config.yaml"
         config.write_text("schedule: [{cron: a, context: b}]\n", encoding="utf-8")
-        r = qbt().resolve(config, {"QBT_RULES_SCHEDULE_1_CRON": "x"})
+        r = runner().resolve(config, {"TASK_RUNS_SCHEDULE_1_CRON": "x"})
         assert (r.sections("schedule"), r.sources["schedule"]) == (
             (Section({"cron": "a", "context": "b"}),),
             "file",
         )
-        assert [(w.kind, w.name) for w in r.warnings] == [("ignored", "QBT_RULES_SCHEDULE_1_CRON")]
-        assert "no QBT_RULES_SCHEDULE_0_* is set" in str(r.warnings[0])
+        assert [(w.kind, w.name) for w in r.warnings] == [("ignored", "TASK_RUNS_SCHEDULE_1_CRON")]
+        assert "no TASK_RUNS_SCHEDULE_0_* is set" in str(r.warnings[0])
 
     def test_a_lone_context_is_an_error_naming_both_variables(self) -> None:
         # The list doesn't end at the first missing _CRON: settings can't know which field marks
         # an item, so item 1 exists and its cron is missing.
         environ = {
-            "QBT_RULES_SCHEDULE_0_CRON": "a",
-            "QBT_RULES_SCHEDULE_0_CONTEXT": "b",
-            "QBT_RULES_SCHEDULE_1_CONTEXT": "c",
+            "TASK_RUNS_SCHEDULE_0_CRON": "a",
+            "TASK_RUNS_SCHEDULE_0_CONTEXT": "b",
+            "TASK_RUNS_SCHEDULE_1_CONTEXT": "c",
         }
         with pytest.raises(ConfigError) as info:
-            qbt().resolve(DEFAULT, environ)
+            runner().resolve(DEFAULT, environ)
         assert str(info.value) == (
-            "schedule[1].cron: QBT_RULES_SCHEDULE_1_CRON is not set, but "
-            "QBT_RULES_SCHEDULE_1_CONTEXT is"
+            "schedule[1].cron: TASK_RUNS_SCHEDULE_1_CRON is not set, "
+            "but TASK_RUNS_SCHEDULE_1_CONTEXT is"
         )
 
     def test_the_variable_named_as_set_may_be_a_file(self, tmp_path: Path) -> None:
         cron = tmp_path / "cron"
         cron.write_text("a\n", encoding="utf-8")
         with pytest.raises(ConfigError) as info:
-            qbt().resolve(DEFAULT, {"QBT_RULES_SCHEDULE_0_CRON_FILE": str(cron)})
+            runner().resolve(DEFAULT, {"TASK_RUNS_SCHEDULE_0_CRON_FILE": str(cron)})
         assert str(info.value) == (
-            "schedule[0].context: QBT_RULES_SCHEDULE_0_CONTEXT is not set, but "
-            "QBT_RULES_SCHEDULE_0_CRON_FILE is"
+            "schedule[0].context: TASK_RUNS_SCHEDULE_0_CONTEXT is not set, but "
+            "TASK_RUNS_SCHEDULE_0_CRON_FILE is"
         )
 
     def test_an_optional_field_takes_its_default(self) -> None:
@@ -3789,16 +3789,16 @@ class TestIndexedVariables:
     @pytest.mark.parametrize(
         ("name", "suggestion"),
         [
-            ("QBT_RULES_SCHEDULE_0_CRONN", "QBT_RULES_SCHEDULE_0_CRON"),
-            ("QBT_RULES_SCHEDULE_01_CRON", "QBT_RULES_SCHEDULE_1_CRON"),
-            ("QBT_RULES_SCHEDULE_0_ZZZZZZZZZZZZ", None),
+            ("TASK_RUNS_SCHEDULE_0_CRONN", "TASK_RUNS_SCHEDULE_0_CRON"),
+            ("TASK_RUNS_SCHEDULE_01_CRON", "TASK_RUNS_SCHEDULE_1_CRON"),
+            ("TASK_RUNS_SCHEDULE_0_ZZZZZZZZZZZZ", None),
         ],
     )
     def test_an_unknown_indexed_variable_warns_with_a_suggestion(
         self, name: str, suggestion: str | None
     ) -> None:
-        environ = {"QBT_RULES_SCHEDULE_0_CRON": "a", "QBT_RULES_SCHEDULE_0_CONTEXT": "b", name: ""}
-        r = qbt().resolve(DEFAULT, environ)
+        environ = {"TASK_RUNS_SCHEDULE_0_CRON": "a", "TASK_RUNS_SCHEDULE_0_CONTEXT": "b", name: ""}
+        r = runner().resolve(DEFAULT, environ)
         hint = "" if suggestion is None else f": did you mean {suggestion!r}?"
         assert [(w.kind, str(w)) for w in r.warnings] == [
             ("unknown", f"unknown variable {name!r} in the environment{hint}")
@@ -3806,21 +3806,21 @@ class TestIndexedVariables:
 
     def test_an_index_of_any_length_is_compared_never_converted(self) -> None:
         huge = "9" * 5000  # more digits than int() converts
-        environ = {f"QBT_RULES_SCHEDULE_{huge}_CRON": "a", f"QBT_RULES_SCHEDULE_0{huge}_CRON": "a"}
-        r = qbt().resolve(DEFAULT, environ)
+        environ = {f"TASK_RUNS_SCHEDULE_{huge}_CRON": "a", f"TASK_RUNS_SCHEDULE_0{huge}_CRON": "a"}
+        r = runner().resolve(DEFAULT, environ)
         assert [w.kind for w in r.warnings] == ["unknown", "ignored"]
-        assert r.warnings[0].message.endswith(f"did you mean 'QBT_RULES_SCHEDULE_{huge}_CRON'?")
+        assert r.warnings[0].message.endswith(f"did you mean 'TASK_RUNS_SCHEDULE_{huge}_CRON'?")
 
     @pytest.mark.parametrize(("items", "index"), [(2, "10"), (10, "11"), (10, "100")])
     def test_past_the_end_compares_as_numbers(self, items: int, index: str) -> None:
         # "10" sorts before "2" as text, but item 10 is past a 2-item list's end.
-        environ = {f"QBT_RULES_SCHEDULE_{n}_CRON": "a" for n in range(items)}
-        environ |= {f"QBT_RULES_SCHEDULE_{n}_CONTEXT": "b" for n in range(items)}
-        environ[f"QBT_RULES_SCHEDULE_{index}_CRON"] = "c"
-        r = qbt().resolve(DEFAULT, environ)
+        environ = {f"TASK_RUNS_SCHEDULE_{n}_CRON": "a" for n in range(items)}
+        environ |= {f"TASK_RUNS_SCHEDULE_{n}_CONTEXT": "b" for n in range(items)}
+        environ[f"TASK_RUNS_SCHEDULE_{index}_CRON"] = "c"
+        r = runner().resolve(DEFAULT, environ)
         assert len(r.sections("schedule")) == items
         assert [(w.kind, w.name) for w in r.warnings] == [
-            ("ignored", f"QBT_RULES_SCHEDULE_{index}_CRON")
+            ("ignored", f"TASK_RUNS_SCHEDULE_{index}_CRON")
         ]
 
     def test_with_no_prefix_stragglers_still_warn(self) -> None:
@@ -3836,43 +3836,43 @@ class TestIndexedAliases:
     )
 
     def test_an_aliass_indexed_variables_are_read_with_a_warning(self) -> None:
-        environ = {"QBT_RULES_JOBS_0_CRON": "a", "QBT_RULES_JOBS_0_CONTEXT": "b"}
-        r = qbt(self.MOVED).resolve(DEFAULT, environ)
+        environ = {"TASK_RUNS_JOBS_0_CRON": "a", "TASK_RUNS_JOBS_0_CONTEXT": "b"}
+        r = runner(self.MOVED).resolve(DEFAULT, environ)
         assert r.sections("schedule") == (Section({"cron": "a", "context": "b"}),)
-        assert r.sources["schedule"] == "QBT_RULES_JOBS_<N>_*"
+        assert r.sources["schedule"] == "TASK_RUNS_JOBS_<N>_*"
         assert r.warnings == tuple(
-            alias_warning(f"QBT_RULES_JOBS_0_{f}", "the environment", f"QBT_RULES_SCHEDULE_0_{f}")
+            alias_warning(f"TASK_RUNS_JOBS_0_{f}", "the environment", f"TASK_RUNS_SCHEDULE_0_{f}")
             for f in ("CONTEXT", "CRON")
         )
 
     def test_an_aliass_straggler_warns_twice(self) -> None:
-        r = qbt(self.MOVED).resolve(DEFAULT, {"QBT_RULES_JOBS_1_CRON": "a"})
+        r = runner(self.MOVED).resolve(DEFAULT, {"TASK_RUNS_JOBS_1_CRON": "a"})
         assert [(w.kind, w.name) for w in r.warnings] == [
-            ("alias", "QBT_RULES_JOBS_1_CRON"),
-            ("ignored", "QBT_RULES_JOBS_1_CRON"),
+            ("alias", "TASK_RUNS_JOBS_1_CRON"),
+            ("ignored", "TASK_RUNS_JOBS_1_CRON"),
         ]
 
     def test_an_unknown_alias_variable_suggests_the_current_name(self) -> None:
-        r = qbt(self.MOVED).resolve(DEFAULT, {"QBT_RULES_JOBS_0_CRONN": "a"})
+        r = runner(self.MOVED).resolve(DEFAULT, {"TASK_RUNS_JOBS_0_CRONN": "a"})
         assert [str(w) for w in r.warnings] == [
-            "unknown variable 'QBT_RULES_JOBS_0_CRONN' in the environment: "
-            "did you mean 'QBT_RULES_SCHEDULE_0_CRON'?"
+            "unknown variable 'TASK_RUNS_JOBS_0_CRONN' in the environment: "
+            "did you mean 'TASK_RUNS_SCHEDULE_0_CRON'?"
         ]
 
     def test_key_and_alias_set_alike_are_fine_and_differently_an_error(self) -> None:
         both = {
-            "QBT_RULES_SCHEDULE_0_CRON": "a",
-            "QBT_RULES_SCHEDULE_0_CONTEXT": "b",
-            "QBT_RULES_JOBS_0_CRON": "a",
-            "QBT_RULES_JOBS_0_CONTEXT": "b",
+            "TASK_RUNS_SCHEDULE_0_CRON": "a",
+            "TASK_RUNS_SCHEDULE_0_CONTEXT": "b",
+            "TASK_RUNS_JOBS_0_CRON": "a",
+            "TASK_RUNS_JOBS_0_CONTEXT": "b",
         }
-        r = qbt(self.MOVED).resolve(DEFAULT, both)
-        assert r.sources["schedule"] == "QBT_RULES_SCHEDULE_<N>_*"
+        r = runner(self.MOVED).resolve(DEFAULT, both)
+        assert r.sources["schedule"] == "TASK_RUNS_SCHEDULE_<N>_*"
         with pytest.raises(ConfigError) as info:
-            qbt(self.MOVED).resolve(DEFAULT, {**both, "QBT_RULES_JOBS_0_CONTEXT": "c"})
+            runner(self.MOVED).resolve(DEFAULT, {**both, "TASK_RUNS_JOBS_0_CONTEXT": "c"})
         assert str(info.value) == (
-            "schedule: set as both 'QBT_RULES_SCHEDULE_<N>_*' and its old name "
-            "'QBT_RULES_JOBS_<N>_*' (from the environment), to different values"
+            "schedule: set as both 'TASK_RUNS_SCHEDULE_<N>_*' and its old name "
+            "'TASK_RUNS_JOBS_<N>_*' (from the environment), to different values"
         )
 
 
@@ -4006,3 +4006,69 @@ class TestSectionFreezeCycles:
 
 def test_config_error_has_the_category_invalid() -> None:
     assert ConfigError.category == "invalid"
+
+
+# --- error messages never hold a secret or expanded text ----------------------------------------
+
+
+@pytest.mark.parametrize("text", ["t: *hunter2", "t: !hunter2 x", "t: &hunter2 1\nu: &hunter2 2"])
+def test_a_yaml_error_gives_the_position_without_the_files_text(tmp_path: Path, text: str) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(text)
+    with pytest.raises(ConfigError) as info:
+        make(Setting("t", "", "", secret=True)).resolve(config, {})
+    assert str(info.value).startswith(f"cannot parse {config} at line ")
+    assert "hunter2" not in str(info.value)
+
+
+@pytest.mark.parametrize("value", ["hunter2", "/nowhere/hunter2", "~hunter2"])
+@pytest.mark.parametrize("has_base", [True, False])
+@pytest.mark.parametrize("as_field", [True, False])
+def test_a_secret_file_error_shows_the_path_as_written(
+    tmp_path: Path, value: str, has_base: bool, as_field: bool
+) -> None:
+    leaf = {"secret_file": "${TOK}"}
+    if as_field:
+        fields = (Setting("t", "", "", secret=True),)
+        setting = Setting("m", "", "", is_section=True, is_list=True, fields=fields)
+        data: dict[str, Any] = {"m": [{"t": leaf}]}
+    else:
+        setting = Setting("m", "", "", is_section=True)
+        data = {"m": {"t": leaf}}
+    layer = Layer(
+        data,
+        "file",
+        "here",
+        expand=True,
+        secret_files=True,
+        base_dir=tmp_path if has_base else None,
+    )
+    settings = Settings("APP_", (setting,), default_path=DEFAULT, expand=True)
+    with pytest.raises(ConfigError) as info:
+        settings.resolve(environ={"TOK": value}, layers=[layer])
+    assert "${TOK}" in str(info.value)
+    assert "hunter2" not in str(info.value)
+
+
+@pytest.mark.parametrize("value", ["hunter2,swordfish", " hunter2 ", "hunter2, swordfish"])
+def test_a_section_check_error_masks_the_items_of_an_expanded_list(value: str) -> None:
+    def check(items: object) -> None:
+        assert isinstance(items, tuple)
+        raise ValueError(f"bad hosts {items[0]['hosts']}")
+
+    setting = Setting(
+        "r",
+        "",
+        "",
+        is_section=True,
+        is_list=True,
+        check=check,
+        fields=(Setting("hosts", "", "", is_list=True),),
+    )
+    layer = Layer({"r": [{"hosts": "${H}"}]}, "file", "here", expand=True)
+    settings = Settings("APP_", (setting,), default_path=DEFAULT, expand=True)
+    with pytest.raises(ConfigError) as info:
+        settings.resolve(environ={"H": value}, layers=[layer])
+    assert "bad hosts" in str(info.value)
+    assert "hunter2" not in str(info.value)
+    assert "swordfish" not in str(info.value)

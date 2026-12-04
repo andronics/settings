@@ -62,4 +62,5 @@ Set the variable, give a default, or write `$${` for a literal `${`.
 
 ### A `ValueError` or `RecursionError` instead of `ConfigError`
 
-Known gaps: a NUL byte in a file path, or very deeply nested YAML.
+Known gaps: a NUL byte in a file path, very deeply nested YAML, a value YAML can't construct (such as
+the date `2026-02-30`), or a number too long for Python.

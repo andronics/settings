@@ -845,11 +845,11 @@ def _parse_yaml(text: str, label: str) -> Any:
     try:
         return yaml.safe_load(text)
     except yaml.YAMLError as e:
-        # str(e) quotes the offending line, which may hold a secret: give its position only.
+        # PyYAML's text quotes the file (the line, or an alias or tag name), which may be a
+        # secret: give the position only.
         mark = getattr(e, "problem_mark", None)
         where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
-        problem = getattr(e, "problem", None) or "invalid YAML"
-        raise ConfigError(f"cannot parse {label}{where}: {problem}") from None
+        raise ConfigError(f"cannot parse {label}{where}: invalid YAML") from None
 
 
 def _yaml_text(key: object) -> str:
@@ -1158,7 +1158,8 @@ def _sectioned(
                 # as written, as for any setting.
                 written = _read_part(setting, first.raw)
                 expanded = _expanded(setting, replace(first, raw=written), environ, unset)
-                reason = _swap(reason, list(_changed_strings(written, expanded)), bounded=False)
+                changed = list(_changed_strings(written, expanded))
+                reason = _swap(reason, changed + list(_expanded_items(changed)), bounded=False)
             # A check shouldn't echo a secret leaf at all; if it reveals one, it is masked.
             secrets = {
                 v for s in _secrets_in(value) if s for v in (s, repr(s)[1:-1], ascii(s)[1:-1])
@@ -1428,8 +1429,13 @@ def _secret_leaf(node: Mapping[Any, Any], path: str, found: _Found) -> Secret:
     file = node["secret_file"]
     if not isinstance(file, str) or not file:
         raise ConfigError(f"{path}.secret_file: expected a file's path (from {found.origin})")
-    target = _secret_target(file, path, found)
-    named = file if target == Path(file) else f"{file} ({target})"
+    # What errors name: a path from a variable is shown as written, never as expanded.
+    written = node.written if isinstance(node, _ExpandedLeaf) else None
+    target = _secret_target(file, written or file, path, found)
+    if written is not None:
+        named = written
+    else:
+        named = file if target == Path(file) else f"{file} ({target})"
     try:
         text = target.read_text(encoding="utf-8")
     except OSError as e:
@@ -1443,14 +1449,15 @@ def _secret_leaf(node: Mapping[Any, Any], path: str, found: _Found) -> Secret:
     return Secret(text.rstrip())
 
 
-def _secret_target(file: str, path: str, found: _Found) -> Path:
+def _secret_target(file: str, shown: str, path: str, found: _Found) -> Path:
     """The file a secret leaf's (expanded) path names: an absolute path as it is, a
     relative one under `found.base_dir`, never resolved through symlinks. `~` is refused rather
-    than expanded or taken as a directory's name, and so is a relative path with no base."""
+    than expanded or taken as a directory's name, and so is a relative path with no base. Errors
+    name `shown`."""
     written = Path(file)
     if written.parts and written.parts[0].startswith("~"):  # "." has no parts
         raise ConfigError(
-            f"{path}: secret_file {file}: '~' is not expanded; write the absolute path "
+            f"{path}: secret_file {shown}: '~' is not expanded; write the absolute path "
             f"(from {found.origin})"
         )
     if written.is_absolute():
@@ -1458,7 +1465,7 @@ def _secret_target(file: str, path: str, found: _Found) -> Path:
     if found.base_dir is None:
         raise ConfigError(
             f"{path}: secret_file must be absolute here: this configuration has no file to "
-            f"resolve {file} against (from {found.origin})"
+            f"resolve {shown} against (from {found.origin})"
         )
     return found.base_dir / written
 
@@ -1500,6 +1507,15 @@ def _changed_strings(written: Any, expanded: Any) -> Iterator[tuple[str, str]]:
             yield from _changed_strings(w, e)
 
 
+def _expanded_items(changed: list[tuple[str, str]]) -> Iterator[tuple[str, str]]:
+    """(item, mask) for each item a list field makes of an expanded string: a check sees them
+    split at commas and stripped, so the whole string no longer matches."""
+    for expanded, written in changed:
+        for part in expanded.split(","):
+            if (item := part.strip()) and item != expanded and item not in written:
+                yield item, MASK
+
+
 def _expanded(
     setting: Setting, found: _Found, environ: Mapping[str, str], unset: Literal["error", "empty"]
 ) -> Any:
@@ -1512,6 +1528,14 @@ def _expanded(
         return _expand_text(value, setting.key, found.origin, environ, unset)
 
     return _expand_node(found.raw, text, setting.key, found.origin, {})
+
+
+class _ExpandedLeaf(dict[str, Any]):
+    """A secret_file leaf whose path expansion changed, keeping the path as written for errors."""
+
+    def __init__(self, expanded: Mapping[str, Any], written: str) -> None:
+        super().__init__(expanded)
+        self.written = written
 
 
 def _expand_node(
@@ -1537,6 +1561,12 @@ def _expand_node(
         # A project-built layer's section may hold tuples.
         expanded = list(items) if isinstance(node, list) else tuple(items)
     del active[id(node)]
+    if (
+        isinstance(node, Mapping)
+        and _is_secret_leaf(node)
+        and expanded["secret_file"] != node["secret_file"]
+    ):
+        return _ExpandedLeaf(expanded, node["secret_file"])
     return expanded
 
 

@@ -6,7 +6,9 @@ Import every name from `settings`. Anything else is private.
 
 ### Declaring
 
-`Setting(key, default, help, secret=False, is_list=False, check=None, aliases=(), is_section=False, fields=(), required=False)`
+`Setting(key, default, help, secret=False, is_list=False, check=None, prefix="", aliases=(), is_section=False, fields=(), required=False)`
+
+Pass everything after `help` by name. `prefix` is set by `Settings`, never by you.
 
 | Argument | Meaning |
 |---|---|
@@ -23,7 +25,11 @@ Import every name from `settings`. Anything else is private.
 `Settings(prefix, settings, *, default_path, extra_env=(), expand=False, expand_unset="error")` binds
 the declarations to a variable prefix and a default config path. `extra_env` names prefixed variables
 your application reads itself, so they raise no warning. `expand` turns on `${VAR}` and
-`${VAR:-default}` in the config file; `$${` is a literal `${`. A bad declaration raises `ValueError`.
+`${VAR:-default}` in the config file; `$${` is a literal `${`. A default can't hold another `${...}`.
+A bad declaration raises `ValueError`.
+
+Quote str, secret and list values in YAML: unquoted, YAML reads `0123456`, `1:30` or `NO` as a number
+or boolean first, and the text you wrote is lost.
 
 ### Resolving
 
@@ -64,7 +70,7 @@ returns the declared spelling.
 ### Errors
 
 `ConfigError` (`category = "invalid"`, no subclasses): the configuration can't be read, or a value is
-invalid. Its message never holds a secret value.
+invalid. Messages are written to leave secret values out.
 
 ### Package
 

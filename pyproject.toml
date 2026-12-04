@@ -1,7 +1,7 @@
 [project]
 name = "settings"
 # Owned by release-please: never edit by hand (see the wiki's Release-Process page).
-version = "0.0.0"
+version = "1.0.0"
 description = "Layered settings: each declared once, resolved from a file variable, the environment, a YAML file or its default"
 readme = "README.md"
 requires-python = ">=3.13"
